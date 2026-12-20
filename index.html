@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مولّد الفيديو الشخصي (5-60 ثانية) + صور وصوت</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: #101522;
+      --border: #1f2940;
+      --text: #e6ecff;
+      --muted: #8ea0c9;
+      --accent: #00f5d4;
+      --accent2: #7b2cbf;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #161030, var(--bg) 50%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 980px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 820px) {
+      .app { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.35rem;
+      color: var(--accent);
+    }
+
+    p.sub {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    input[type="text"], textarea, select, input[type="file"] {
+      width: 100%;
+      background: #0a0e18;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(0, 245, 212, 0.12);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      margin-right: 6px;
+    }
+
+    .thumbs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .thumbs img {
+      width: 56px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .small-note {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 16px;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: #050811;
+      background: linear-gradient(90deg, var(--accent), #00bbf9);
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: #1b243b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      margin-top: 10px;
+    }
+
+    canvas {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #05070d;
+      display: block;
+    }
+
+    .progress-wrap {
+      margin-top: 14px;
+      background: #090d16;
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      transition: width 0.2s ease;
+    }
+
+    .status {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      min-height: 20px;
+    }
+
+    video {
+      width: 100%;
+      border-radius: 12px;
+      margin-top: 12px;
+      display: none;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- لوحة الإعدادات -->
+    <div class="panel">
+      <h1>مولّد الفيديو الشخصي</h1>
+      <p class="sub">صور متعددة + صوت MP3 + Canvas + FFmpeg.wasm بدون API</p>
+
+      <label>العنوان الرئيسي</label>
+      <input id="titleInput" type="text" value="مشروع جديد" />
+
+      <label>النص الفرعي</label>
+      <textarea id="subInput" rows="2">فيديو مدمج بالصور والصوت محلياً داخل المتصفح.</textarea>
+
+      <label>رفع صور متعددة (اختياري)</label>
+      <input id="imagesInput" type="file" accept="image/*" multiple />
+      <div class="thumbs" id="thumbsWrap"></div>
+
+      <label>رفع ملف صوتي / موسيقى (MP3, WAV, OGG - اختياري)</label>
+      <input id="audioInput" type="file" accept="audio/*" />
+      <div class="small-note" id="audioInfo">لم يتم اختيار ملف صوتي.</div>
+
+      <label>المدة المطلوبة: <span class="badge" id="durLabel">10 ثوانٍ</span></label>
+      <input id="durSlider" type="range" min="5" max="60" value="10" />
+
+      <div class="row">
+        <div>
+          <label>الأبعاد (النسبة)</label>
+          <select id="ratioSelect">
+            <option value="16:9">16:9 يوتيوب (1280×720)</option>
+            <option value="9:16">9:16 ريلز/تيك توك (720×1280)</option>
+            <option value="1:1">1:1 مربع (720×720)</option>
+          </select>
+        </div>
+        <div>
+          <label>معدل الإطارات (FPS)</label>
+          <select id="fpsSelect">
+            <option value="24">24 FPS (أسرع)</option>
+            <option value="30" selected>30 FPS (متوازن)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>لون النيون الأساسي</label>
+          <input id="color1" type="color" value="#00f5d4" style="height:42px; padding:4px; width:100%; background:#0a0e18; border:1px solid var(--border); border-radius:10px;" />
+        </div>
+        <div>
+          <label>لون النيون الثانوي</label>
+          <input id="color2" type="color" value="#7b2cbf" style="height:42px; padding:4px; width:100%; background:#0a0e18; border:1px solid var(--border); border-radius:10px;" />
+        </div>
+      </div>
+
+      <button id="generateBtn">توليد الفيديو الآن</button>
+      <button id="downloadBtn" class="btn-secondary" disabled>تحميل الفيديو</button>
+
+      <div class="progress-wrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div class="status" id="statusText">جاهز للتوليد.</div>
+    </div>
+
+    <!-- لوحة المعاينة -->
+    <div class="panel">
+      <h1 style="font-size:1.1rem; margin-bottom:10px;">المعاينة الحية</h1>
+      <canvas id="canvas" width="1280" height="720"></canvas>
+      <video id="previewVideo" controls></video>
+    </div>
+  </div>
+
+  <!-- مكتبات FFmpeg.wasm -->
+  <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
+  <script src="https://unpkg.com/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const durSlider = document.getElementById('durSlider');
+    const durLabel = document.getElementById('durLabel');
+    const ratioSelect = document.getElementById('ratioSelect');
+    const fpsSelect = document.getElementById('fpsSelect');
+    const titleInput = document.getElementById('titleInput');
+    const subInput = document.getElementById('subInput');
+    const imagesInput = document.getElementById('imagesInput');
+    const thumbsWrap = document.getElementById('thumbsWrap');
+    const audioInput = document.getElementById('audioInput');
+    const audioInfo = document.getElementById('audioInfo');
+    const color1Input = document.getElementById('color1');
+    const color2Input = document.getElementById('color2');
+    const generateBtn = document.getElementById('generateBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const progressBar = document.getElementById('progressBar');
+    const statusText = document.getElementById('statusText');
+    const previewVideo = document.getElementById('previewVideo');
+
+    let loadedImages = [];
+    let audioFile = null;
+    let finalBlob = null;
+    let finalExt = 'mp4';
+
+    const ratios = {
+      '16:9': { w: 1280, h: 720 },
+      '9:16': { w: 720, h: 1280 },
+      '1:1':  { w: 720, h: 720 }
+    };
+
+    function updateCanvasSize() {
+      const { w, h } = ratios[ratioSelect.value];
+      canvas.width = w;
+      canvas.height = h;
+      drawFrame(0.25, 0, Number(durSlider.value));
+    }
+
+    imagesInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      loadedImages = [];
+      thumbsWrap.innerHTML = '';
+
+      for (const file of files) {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.src = url;
+        await new Promise((res) => { img.onload = res; });
+        loadedImages.push(img);
+
+        const thumb = document.createElement('img');
+        thumb.src = url;
+        thumbsWrap.appendChild(thumb);
+      }
+      drawFrame(0.25, 0, Number(durSlider.value));
+    });
+
+    audioInput.addEventListener('change', (e) => {
+      audioFile = (e.target.files && e.target.files[0]) || null;
+      audioInfo.textContent = audioFile
+        ? `الملف المحدد: ${audioFile.name}`
+        : 'لم يتم اختيار ملف صوتي.';
+    });
+
+    durSlider.addEventListener('input', () => {
+      durLabel.textContent = `${durSlider.value} ثوانٍ`;
+    });
+
+    ratioSelect.addEventListener('change', updateCanvasSize);
+    [titleInput, subInput, color1Input, color2Input].forEach(el => {
+      el.addEventListener('input', () => drawFrame(0.25, 0, Number(durSlider.value)));
+    });
+
+    function drawImageCover(img, w, h, zoom = 1.05) {
+      const imgRatio = img.width / img.height;
+      const canvasRatio = w / h;
+      let drawW, drawH;
+
+      if (imgRatio > canvasRatio) {
+        drawH = h * zoom;
+        drawW = drawH * imgRatio;
+      } else {
+        drawW = w * zoom;
+        drawH = drawW / imgRatio;
+      }
+      const dx = (w - drawW) / 2;
+      const dy = (h - drawH) / 2;
+      ctx.drawImage(img, dx, dy, drawW, drawH);
+    }
+
+    function drawFrame(t, elapsed, total) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const c1 = color1Input.value;
+      const c2 = color2Input.value;
+
+      // خلفية داكنة افتراضية
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#05070e');
+      bg.addColorStop(1, '#0d1326');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // عرض الصور المرفوعة بالتناوب مع حركة تكبير خفيفة
+      if (loadedImages.length > 0) {
+        const segDur = total / loadedImages.length;
+        const idx = Math.min(loadedImages.length - 1, Math.floor(elapsed / segDur));
+        const localT = (elapsed % segDur) / segDur;
+        const zoom = 1.03 + localT * 0.08;
+
+        ctx.save();
+        drawImageCover(loadedImages[idx], w, h, zoom);
+        ctx.fillStyle = 'rgba(5, 7, 14, 0.45)';
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+
+      // دوائر نيون متحركة
+      for (let i = 0; i < 4; i++) {
+        const angle = t * Math.PI * 2 + i * 1.6;
+        const x = w * 0.5 + Math.cos(angle) * (w * 0.25);
+        const y = h * 0.5 + Math.sin(angle * 0.8) * (h * 0.22);
+        const r = Math.min(w, h) * (0.26 + 0.05 * Math.sin(t * 10 + i));
+
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, i % 2 === 0 ? c1 + '3b' : c2 + '3b');
+        g.addColorStop(1, 'transparent');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // شريط التقدم السفلي
+      const barH = 10;
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fillRect(0, h - barH, w, barH);
+      ctx.fillStyle = c1;
+      ctx.fillRect(0, h - barH, w * Math.min(1, t), barH);
+
+      // النصوص
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const titleSize = Math.round(Math.min(w, h) * 0.088);
+      ctx.font = `bold ${titleSize}px system-ui, sans-serif`;
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = c1;
+      ctx.shadowBlur = 22;
+      ctx.fillText(titleInput.value || 'عنوان الفيديو', w / 2, h * 0.42);
+      ctx.shadowBlur = 0;
+
+      const subSize = Math.round(Math.min(w, h) * 0.038);
+      ctx.font = `500 ${subSize}px system-ui, sans-serif`;
+      ctx.fillStyle = '#dbe4ff';
+      const words = (subInput.value || '').split(' ');
+      let line = '';
+      const lines = [];
+      const maxW = w * 0.8;
+      for (const word of words) {
+        const test = line + word + ' ';
+        if (ctx.measureText(test).width > maxW && line) {
+          lines.push(line.trim());
+          line = word + ' ';
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line.trim());
+
+      lines.slice(0, 4).forEach((ln, idx) => {
+        ctx.fillText(ln, w / 2, h * 0.56 + idx * (subSize * 1.45));
+      });
+
+      ctx.font = `600 ${Math.round(Math.min(w, h) * 0.026)}px monospace`;
+      ctx.fillStyle = c1;
+      ctx.fillText(`${elapsed.toFixed(1)}s / ${total}s`, w / 2, h - 34);
+    }
+
+    function setProgress(pct, msg) {
+      progressBar.style.width = `${pct}%`;
+      statusText.textContent = msg;
+    }
+
+    async function convertToMp4WithFFmpeg(webmBlob, durationSec, audioFileObj) {
+      const { FFmpeg } = FFmpegWASM;
+      const { fetchFile } = FFmpegUtil;
+      const ffmpeg = new FFmpeg();
+
+      setProgress(72, 'جاري تحميل FFmpeg.wasm...');
+      await ffmpeg.load({
+        coreURL: 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js',
+        wasmURL: 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm'
+      });
+
+      await ffmpeg.writeFile('input.webm', await fetchFile(webmBlob));
+
+      const args = ['-i', 'input.webm'];
+      if (audioFileObj) {
+        const ext = (audioFileObj.name.split('.').pop() || 'mp3').toLowerCase();
+        const audioName = `audio.${ext}`;
+        await ffmpeg.writeFile(audioName, await fetchFile(audioFileObj));
+        args.push('-i', audioName, '-map', '0:v:0', '-map', '1:a:0', '-c:a', 'aac', '-shortest');
+      }
+
+      args.push('-t', String(durationSec), '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', 'output.mp4');
+
+      setProgress(88, 'جاري تصدير MP4 النهائي...');
+      await ffmpeg.exec(args);
+      const data = await ffmpeg.readFile('output.mp4');
+      return new Blob([data.buffer], { type: 'video/mp4' });
+    }
+
+    generateBtn.addEventListener('click', async () => {
+      const durationSec = Number(durSlider.value);
+      const fps = Number(fpsSelect.value);
+
+      generateBtn.disabled = true;
+      downloadBtn.disabled = true;
+      previewVideo.style.display = 'none';
+      setProgress(5, 'جاري تجهيز البث والصوت...');
+
+      let audioCtx = null;
+      let audioElement = null;
+
+      try {
+        const videoStream = canvas.captureStream(fps);
+        const tracks = [...videoStream.getVideoTracks()];
+
+        if (audioFile) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const dest = audioCtx.createMediaStreamDestination();
+          audioElement = new Audio(URL.createObjectURL(audioFile));
+          audioElement.loop = true;
+          const src = audioCtx.createMediaElementSource(audioElement);
+          src.connect(dest);
+          src.connect(audioCtx.destination);
+          tracks.push(...dest.stream.getAudioTracks());
+        }
+
+        const combinedStream = new MediaStream(tracks);
+        const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+          ? 'video/webm;codecs=vp9,opus'
+          : 'video/webm';
+
+        const recorder = new MediaRecorder(combinedStream, { mimeType });
+        const chunks = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        const recordedPromise = new Promise((resolve) => {
+          recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
+        });
+
+        recorder.start();
+        if (audioElement) await audioElement.play().catch(() => {});
+
+        const start = performance.now();
+        const totalMs = durationSec * 1000;
+
+        await new Promise((resolve) => {
+          function step(now) {
+            const elapsedMs = now - start;
+            const t = Math.min(1, elapsedMs / totalMs);
+            drawFrame(t, elapsedMs / 1000, durationSec);
+            setProgress(5 + t * 62, `جاري التسجيل... ${(elapsedMs / 1000).toFixed(1)} / ${durationSec} ثانية`);
+            if (elapsedMs < totalMs) {
+              requestAnimationFrame(step);
+            } else {
+              resolve();
+            }
+          }
+          requestAnimationFrame(step);
+        });
+
+        if (audioElement) {
+          audioElement.pause();
+          audioElement.currentTime = 0;
+        }
+        recorder.stop();
+        const webmBlob = await recordedPromise;
+
+        try {
+          finalBlob = await convertToMp4WithFFmpeg(webmBlob, durationSec, audioFile);
+          finalExt = 'mp4';
+          setProgress(100, `اكتمل التصدير (${durationSec} ثانية) بصيغة MP4!`);
+        } catch (err) {
+          console.warn('FFmpeg fallback to WebM:', err);
+          finalBlob = webmBlob;
+          finalExt = 'webm';
+          setProgress(100, `تم التوليد بصيغة WebM (${durationSec} ثانية) مع الصوت — جاهز للتحميل.`);
+        }
+
+        const url = URL.createObjectURL(finalBlob);
+        previewVideo.src = url;
+        previewVideo.style.display = 'block';
+        downloadBtn.disabled = false;
+      } catch (e) {
+        setProgress(0, 'حدث خطأ أثناء التوليد: ' + e.message);
+      } finally {
+        if (audioCtx) audioCtx.close().catch(() => {});
+        generateBtn.disabled = false;
+      }
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      if (!finalBlob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(finalBlob);
+      a.download = `video-${durSlider.value}s.${finalExt}`;
+      a.click();
+    });
+
+    updateCanvasSize();
+  </script>
+</body>
+</html>
